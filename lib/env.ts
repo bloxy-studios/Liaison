@@ -75,7 +75,14 @@ let cached: Env | null = null;
 /** Parse + validate process.env once, lazily. Throws with field-level detail (never values). */
 export function getEnv(): Env {
   if (cached) return cached;
-  const parsed = EnvSchema.safeParse(process.env);
+  // Treat blank env vars as absent. Copying .env.example leaves keys like
+  // `MCP_RESOURCE_URL=` as "" — which is present (so `.optional()` won't skip it)
+  // but invalid for `.url()`. Coercing "" → undefined lets defaults/optionals apply.
+  const raw: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    raw[key] = value === "" ? undefined : value;
+  }
+  const parsed = EnvSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)

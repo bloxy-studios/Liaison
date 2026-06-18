@@ -20,8 +20,21 @@ export default async function ConnectPage({
 
   const selfMode = isSelfMode();
   const mcpUrl = getMcpResourceUrl();
+  const selfTokenPlaceholder = "<YOUR_SELF_MCP_TOKEN>";
+  const claudeAddCommand = selfMode
+    ? `claude mcp add --transport http liaison ${mcpUrl} --header "Authorization: Bearer ${selfTokenPlaceholder}"`
+    : `claude mcp add --transport http liaison ${mcpUrl}`;
   const claudeConfig = JSON.stringify(
-    { mcpServers: { liaison: { url: mcpUrl } } },
+    {
+      mcpServers: {
+        liaison: selfMode
+          ? {
+              url: mcpUrl,
+              headers: { Authorization: `Bearer ${selfTokenPlaceholder}` },
+            }
+          : { url: mcpUrl },
+      },
+    },
     null,
     2,
   );
@@ -72,8 +85,8 @@ export default async function ConnectPage({
               1. Add Liaison to Claude
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              In Claude → Settings → Connectors → Add custom connector, paste
-              this Streamable HTTP endpoint.
+              Connect Claude to this Streamable HTTP endpoint — via the Claude
+              Code CLI or a config file.
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -91,7 +104,19 @@ export default async function ConnectPage({
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">
-              Claude Code / config snippet
+              Claude Code (terminal)
+            </span>
+            <CopyButton value={claudeAddCommand} label="Copy command" />
+          </div>
+          <pre className="overflow-x-auto rounded-lg border border-border bg-muted px-3 py-3 font-mono text-xs leading-relaxed">
+            {claudeAddCommand}
+          </pre>
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              Or a config file (.mcp.json / Claude Desktop)
             </span>
             <CopyButton value={claudeConfig} label="Copy config" />
           </div>
@@ -103,14 +128,18 @@ export default async function ConnectPage({
         <p className="mt-4 text-sm text-muted-foreground">
           {selfMode ? (
             <>
-              Authentication: paste your <code className="font-mono">SELF_MCP_TOKEN</code>{" "}
-              as the connector secret. The MCP is never open — a stranger who
-              finds this URL cannot post as you.
+              Replace <code className="font-mono">{selfTokenPlaceholder}</code> with
+              the <code className="font-mono">SELF_MCP_TOKEN</code> from your{" "}
+              <code className="font-mono">.env</code>. Self mode uses a static
+              bearer, not OAuth — pass it as a header so Claude doesn&apos;t attempt
+              a sign-in flow. The MCP is never open: without the token, requests are
+              rejected.
             </>
           ) : (
             <>
-              Authentication: Claude runs OAuth (PKCE) against Liaison — sign in
-              with the same account you use here and approve access.
+              No token needed here — Claude runs OAuth (PKCE) against Liaison. On
+              first connect, sign in with the same account you use here and approve
+              access.
             </>
           )}
         </p>
